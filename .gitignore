@@ -1,0 +1,6 @@
+*.cf
+tb/vhdl/waves
+
+.idea
+# Teros project
+jtag_tap
