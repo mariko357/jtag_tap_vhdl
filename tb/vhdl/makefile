@@ -8,8 +8,8 @@ WORKDIR = waves
 
 SRC_DIR = ../../src
 PKG = $(SRC_DIR)/jtag_pkg.vhdl
-SRC = $(SRC_DIR)/tap_fsm.vhdl
-TBS_SRC = fsm_tb.vhdl
+SRC = $(SRC_DIR)/tap_fsm.vhdl $(SRC_DIR)/shift_register.vhdl
+TBS_SRC = fsm_tb.vhdl shift_reg_tb.vhdl
 
 TBS = $(basename $(TBS_SRC))
 OUT_WAVES = $(addprefix $(WORKDIR)/,$(TBS))
@@ -30,8 +30,8 @@ $(OUT_WAVES): analyze
 
 sim: $(OUT_WAVES)
 
-show: sim
-	$(GTKWAVE_CMD) -f $(OUT_WAVES).ghw &
+show: $(OUT_WAVES)
+	$(foreach wave,$^,$(GTKWAVE_CMD) -f $(wave).ghw &)
 
 
 clean:
