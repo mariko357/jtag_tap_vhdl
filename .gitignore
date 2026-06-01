@@ -1,6 +1,16 @@
 *.cf
 tb/vhdl/waves
+.venv
 
 .idea
 # Teros project
 jtag_tap
+
+# quartus
+quartus
+
+__pycache__
+sim_build
+.pytest_cache
+resulsts.xml
+_sim_build*

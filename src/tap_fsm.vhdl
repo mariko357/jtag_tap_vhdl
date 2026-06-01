@@ -32,37 +32,37 @@ begin
         next_state <= fsm_state;
         case fsm_state is
             when TEST_LOGIC_RESET =>
-                next_state <= RUN_TEST_IDLE when tms = '0' else TEST_LOGIC_RESET;
+                if tms = '0' then next_state <= RUN_TEST_IDLE; else next_state <= TEST_LOGIC_RESET; end if;
             when RUN_TEST_IDLE =>
-                next_state <= RUN_TEST_IDLE when tms = '0' else SELECT_DR_SCAN;
+                if tms = '0' then next_state <= RUN_TEST_IDLE; else next_state <= SELECT_DR_SCAN; end if;
             when SELECT_DR_SCAN =>
-                next_state <= CAPTURE_DR when tms = '0' else SELECT_IR_SCAN;
+                if tms = '0' then next_state <= CAPTURE_DR; else next_state <= SELECT_IR_SCAN; end if;
             when CAPTURE_DR =>
-                next_state <= SHIFT_DR when tms = '0' else EXIT1_DR;
+                if tms = '0' then next_state <= SHIFT_DR; else next_state <= EXIT1_DR; end if;
             when SHIFT_DR =>
-                next_state <= SHIFT_DR when tms = '0' else EXIT1_DR;
+                if tms = '0' then next_state <= SHIFT_DR; else next_state <= EXIT1_DR; end if;
             when EXIT1_DR =>
-                next_state <= PAUSE_DR when tms = '0' else UPDATE_DR;
+                if tms = '0' then next_state <= PAUSE_DR; else next_state <= UPDATE_DR; end if;
             when PAUSE_DR =>
-                next_state <= PAUSE_DR when tms = '0' else EXIT2_DR;
+                if tms = '0' then next_state <= PAUSE_DR; else next_state <= EXIT2_DR; end if;
             when EXIT2_DR =>
-                next_state <= SHIFT_DR when tms = '0' else UPDATE_DR;
+                if tms = '0' then next_state <= SHIFT_DR; else next_state <= UPDATE_DR; end if;
             when UPDATE_DR =>
-                next_state <= RUN_TEST_IDLE when tms = '0' else SELECT_DR_SCAN;
+                if tms = '0' then next_state <= RUN_TEST_IDLE; else next_state <= SELECT_DR_SCAN; end if;
             when SELECT_IR_SCAN =>
-                next_state <= CAPTURE_IR when tms = '0' else TEST_LOGIC_RESET;
+                if tms = '0' then next_state <= CAPTURE_IR; else next_state <= TEST_LOGIC_RESET; end if;
             when CAPTURE_IR =>
-                next_state <= SHIFT_IR when tms = '0' else EXIT1_IR;
+                if tms = '0' then next_state <= SHIFT_IR; else next_state <= EXIT1_IR; end if;
             when SHIFT_IR =>
-                next_state <= SHIFT_IR when tms = '0' else EXIT1_IR;
+                if tms = '0' then next_state <= SHIFT_IR; else next_state <= EXIT1_IR; end if;
             when EXIT1_IR =>
-                next_state <= PAUSE_IR when tms = '0' else UPDATE_IR;
+                if tms = '0' then next_state <= PAUSE_IR; else next_state <= UPDATE_IR; end if;
             when PAUSE_IR =>
-                next_state <= PAUSE_IR when tms = '0' else EXIT2_IR;
+                if tms = '0' then next_state <= PAUSE_IR; else next_state <= EXIT2_IR; end if;
             when EXIT2_IR =>
-                next_state <= SHIFT_IR when tms = '0' else UPDATE_IR;
+                if tms = '0' then next_state <= SHIFT_IR; else next_state <= UPDATE_IR; end if;
             when UPDATE_IR =>
-                next_state <= RUN_TEST_IDLE when tms = '0' else SELECT_IR_SCAN;
+                if tms = '0' then next_state <= RUN_TEST_IDLE; else next_state <= SELECT_DR_SCAN; end if;
 
         end case;
     end process;

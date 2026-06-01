@@ -3,7 +3,15 @@ name = "tb"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = "==3.13.13"
 dependencies = [
-    "cocotb~=2.0",
+    "cocotb>=2.0",
+    "pytest>=9.0.3",
+    "jtag",
+    "networkx>=3.6.1",
+    "matplotlib>=3.10.9",
+    "sympy>=1.14.0",
 ]
+
+[tool.uv.sources]
+jtag = { path = "./jtag", editable = true }

@@ -1,0 +1,27 @@
+from pathlib import Path
+
+import pytest
+from cocotb_tools.runner import get_runner
+
+ROOT = Path(__file__).resolve().parents[3]
+HERE = Path(__file__).parent
+SOURCES = [ROOT / "src" / "shift_register.vhdl"]
+
+
+@pytest.mark.parametrize("n", [1, 16, 32])
+def test_shift_register(n):
+    runner = get_runner("ghdl")
+    build_dir = HERE / f"_sim_build_N{n}"
+    runner.build(
+        sources=SOURCES,
+        hdl_toplevel="shift_register",
+        always=True,
+        build_dir=build_dir,
+    )
+    runner.test(
+        hdl_toplevel="shift_register",
+        test_module="shift_register",
+        build_dir=build_dir,
+        parameters={"N": n},
+        plusargs=[f"--wave={build_dir}/shift_register_N{n}.ghw"],
+    )
