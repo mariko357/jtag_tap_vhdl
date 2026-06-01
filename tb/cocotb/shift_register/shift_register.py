@@ -7,6 +7,7 @@ from cocotb.triggers import RisingEdge, FallingEdge, ReadOnly, NextTimeStep
 from cocotb.types import LogicArray, Range
 import random
 
+
 class ShiftRegisterDUT:
     def __init__(self, dut, logger):
         self.dut = dut
@@ -17,6 +18,7 @@ class ShiftRegisterDUT:
         self.data_out = dut.data_out
         self.logger = logger
         self.width = dut.N.value.to_unsigned()
+        self.data_internal = dut.data
 
         # also init undef signals
         self.nrst.value = "1"
@@ -36,7 +38,6 @@ class ShiftRegisterDUT:
 
     async def shift(self, values: LogicArray):
         ret = []
-        self.logger.info(f"Width: {self.width}")
         for i, val in enumerate(values):
             await NextTimeStep()
             self.data_in.value = val
@@ -104,15 +105,51 @@ async def pattern(dut):
 
     rng = random.Random(1337)
     max = (1 << register.width) - 1
-    min = (1 << (register.width - 1))
+    min = (1 << (register.width - 1)) if register.width > 1 else 0
 
     clock.start(start_high=False)
 
     await register.reset()
     register.enable()
-    patterns = [LogicArray(rng.randint(min, max), Range(register.width - 1, 'downto', 0))]
+    patterns = [LogicArray(rng.randint(min, max), Range(register.width - 1, 'downto', 0)) for _ in range(128)]
 
     for i in patterns:
         shift_in = await register.shift(i)
         shift_out = await register.shift(LogicArray(["0" for _ in range(register.width)]))
         assert shift_out == i, f"Pattern Mismatch; Expected: {i}, Actual: {shift_out}"
+
+# IEEE1149.1 4.4.1; 4.5.1
+@cocotb.test()
+async def edge_test(dut):
+    logger = logging.getLogger("cocotb.shift_register")
+    clock = Clock(dut.clk, 10, unit="ns")
+    register = ShiftRegisterDUT(dut, logger)
+    clock.start(start_high=False)
+
+    await register.reset()
+    register.enable()
+
+    half = register.width // 2 if register.width > 1 else 1
+    alt_pattern = LogicArray(["1", "0"] * half)
+
+    # Prefill the register
+    await register.shift(alt_pattern)
+
+    await FallingEdge(register.clk)
+    await ReadOnly()
+    for i, val in enumerate(alt_pattern):
+        previous_data = register.data_internal.value.to_unsigned()
+        previous_out = register.data_out.value
+        await NextTimeStep()
+        register.data_in.value = val
+        await RisingEdge(register.clk)
+        await ReadOnly()
+        expected = (int(val) << (register.width - 1)) | (previous_data >> 1)
+        actual = register.data_internal.value.to_unsigned()
+        assert actual == expected, f"Data did not shift correctly on cycle {i}: expected {expected:#x}, got {actual:#x}"
+        assert previous_out == register.data_out.value, f"Data shifted out on the rising edge on cycle {i}"
+
+        await FallingEdge(register.clk)
+        await ReadOnly()
+        expected_out = int(val) if register.width == 1 else (previous_data >> 1) & 1
+        assert int(register.data_out.value) == expected_out, f"data_out incorrect on cycle {i}: expected {expected_out}, got {register.data_out.value}"

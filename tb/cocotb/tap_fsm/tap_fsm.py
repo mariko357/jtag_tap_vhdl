@@ -6,6 +6,8 @@ from cocotb.clock import Clock
 from cocotb.triggers import NextTimeStep, ReadOnly, RisingEdge
 import itertools
 
+from cocotb.types import LogicArray
+
 from jtag.states import JTAGState
 from jtag.nav import navigate
 
@@ -23,7 +25,7 @@ class TapFsmDUT:
     def state(self) -> JTAGState:
         return JTAGState(int(self.fsm_state.value))
 
-    async def tms_seq(self, seq: str) -> list[JTAGState]:
+    async def tms_seq(self, seq: LogicArray) -> list[JTAGState]:
         """Drive TMS bits (left-to-right as written) with one TCK pulse each.
 
         Matches jtag_tap_tms_seq from jtag_pkg: iterates seq'range (MSB first).
@@ -41,13 +43,11 @@ class TapFsmDUT:
         return states
 
     async def reset(self) -> None:
-        """Drive 5 TMS=1 pulses — reaches TEST_LOGIC_RESET from any state."""
-        await self.tms_seq("11111")
+        await self.tms_seq(LogicArray("11111"))
 
 
 @cocotb.test()
 async def reset_test(dut):
-    """5 consecutive TMS=1 clocks reach TEST_LOGIC_RESET from any state."""
     logger = logging.getLogger("cocotb.tap_fsm")
 
     clock = Clock(dut.tck, 10, unit="us")
@@ -62,7 +62,6 @@ async def reset_test(dut):
 
 @cocotb.test()
 async def test_all_paths(dut):
-    """Mirror of fsm_tb.vhdl: TLR → RTI → SHIFT_IR → EXIT1_IR → RTI."""
     logger = logging.getLogger("cocotb.tap_fsm")
 
     clock = Clock(dut.tck, 10, unit="us")
@@ -77,10 +76,10 @@ async def test_all_paths(dut):
 
         await fsm.reset()
         _, initial_tms = navigate(JTAGState.TEST_LOGIC_RESET, state_from)
-        await fsm.tms_seq(initial_tms)
+        await fsm.tms_seq(LogicArray(initial_tms))
         assert fsm.state == state_from, f"Could not navigate to initial state{state_from}"
 
-        dut_path = await fsm.tms_seq(tms)
+        dut_path = await fsm.tms_seq(LogicArray(tms))
         assert fsm.state == state_to, f"Could not navigate to state {state_to}"
 
         assert dut_path == path[1:], (

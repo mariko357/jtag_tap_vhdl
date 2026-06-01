@@ -8,7 +8,7 @@ HERE = Path(__file__).parent
 SOURCES = [ROOT / "src" / "shift_register.vhdl"]
 
 
-@pytest.mark.parametrize("n", [1, 16, 32])
+@pytest.mark.parametrize("n", [2 ** i for i in range(6)])
 def test_shift_register(n):
     runner = get_runner("ghdl")
     build_dir = HERE / f"_sim_build_N{n}"
