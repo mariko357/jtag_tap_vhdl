@@ -5,7 +5,7 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, FallingEdge, ReadOnly, NextTimeStep
 from cocotb.types import LogicArray, Range
-import random
+from jtag.util import randint
 
 
 class ShiftRegisterDUT:
@@ -103,15 +103,11 @@ async def pattern(dut):
     register = ShiftRegisterDUT(dut, logger)
     register.disable()
 
-    rng = random.Random(1337)
-    max = (1 << register.width) - 1
-    min = (1 << (register.width - 1)) if register.width > 1 else 0
-
     clock.start(start_high=False)
 
     await register.reset()
     register.enable()
-    patterns = [LogicArray(rng.randint(min, max), Range(register.width - 1, 'downto', 0)) for _ in range(128)]
+    patterns = [LogicArray(randint(Range(register.width - 1, 'downto', 0)), Range(register.width - 1, 'downto', 0)) for _ in range(128)]
 
     for i in patterns:
         shift_in = await register.shift(i)
