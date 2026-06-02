@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).parent
 SOURCES = [
     ROOT / "src" / "jtag_pkg.vhdl",
-    ROOT / "src" / "shift_register.vhdl",
+    ROOT / "src" / "sreg_serial.vhdl",
     ROOT / "src" / "tap_fsm.vhdl",
     ROOT / "src" / "tap.vhdl",
 ]

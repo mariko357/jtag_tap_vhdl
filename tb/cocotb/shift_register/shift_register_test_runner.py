@@ -5,7 +5,7 @@ from cocotb_tools.runner import get_runner
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).parent
-SOURCES = [ROOT / "src" / "shift_register.vhdl"]
+SOURCES = [ROOT / "src" / "sreg_serial.vhdl"]
 
 
 @pytest.mark.parametrize("n", [2 ** i for i in range(6)])
@@ -14,12 +14,12 @@ def test_shift_register(n):
     build_dir = HERE / f"_sim_build_N{n}"
     runner.build(
         sources=SOURCES,
-        hdl_toplevel="shift_register",
+        hdl_toplevel="sreg_serial",
         always=True,
         build_dir=build_dir,
     )
     runner.test(
-        hdl_toplevel="shift_register",
+        hdl_toplevel="sreg_serial",
         test_module="shift_register",
         build_dir=build_dir,
         parameters={"N": n},

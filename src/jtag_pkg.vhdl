@@ -63,6 +63,27 @@ constant TMS_SELECT_DR_TO_SHIFT_IR  : std_logic_vector := "1100";
 -- Shift -> Exit1
 constant TMS_SHIFT_TO_EXIT1         : std_logic_vector := "1";
 
+-- IR OPCODES
+
+-- Required (8.2.1)
+
+constant IR_OPCODE_BYPASS : std_logic_vector(31 downto 0) := (others => '1');
+
+-- constant IR_OPCODE_SAMPLE
+
+-- constant IR_OPCODE_PRELOAD
+
+-- constant IR_OPCODE_EXTEST
+
+-- constant IR_OPCODE_IDOCODE
+
+-- Recommended (8.2.1 f)
+-- constant IR_OPCODE_INTEST
+
+-- constant IR_OPCODE_RUNBIST
+
+-- Custom codes
+
 
     procedure clk_cycle(
         signal clk : out std_logic;

@@ -11,11 +11,11 @@ from jtag.util import randint
 class ShiftRegisterDUT:
     def __init__(self, dut, logger):
         self.dut = dut
-        self.clk = dut.clk
+        self.clk = dut.s_clk
         self.nrst = dut.nrst
         self.en = dut.en
-        self.data_in = dut.data_in
-        self.data_out = dut.data_out
+        self.data_in = dut.s_in
+        self.data_out = dut.s_out
         self.logger = logger
         self.width = dut.N.value.to_unsigned()
         self.data_internal = dut.data
@@ -51,7 +51,7 @@ class ShiftRegisterDUT:
 async def reset_test(dut):
     logger = logging.getLogger("cocotb.shift_register")
 
-    clock = Clock(dut.clk, 10, unit="ns")
+    clock = Clock(dut.s_clk, 10, unit="ns")
     register = ShiftRegisterDUT(dut, logger)
     register.disable()
     clock.start(start_high=False)
@@ -67,7 +67,7 @@ async def reset_test(dut):
 async def enable_test(dut):
     logger = logging.getLogger("cocotb.shift_register")
 
-    clock = Clock(dut.clk, 10, unit="ns")
+    clock = Clock(dut.s_clk, 10, unit="ns")
     register = ShiftRegisterDUT(dut, logger)
     register.disable()
     clock.start(start_high=False)
@@ -82,7 +82,7 @@ async def enable_test(dut):
 async def all_ones(dut):
     logger = logging.getLogger("cocotb.shift_register")
 
-    clock = Clock(dut.clk, 10, unit="ns")
+    clock = Clock(dut.s_clk, 10, unit="ns")
     register = ShiftRegisterDUT(dut, logger)
     register.disable()
     clock.start(start_high=False)
@@ -99,7 +99,7 @@ async def all_ones(dut):
 async def pattern(dut):
     logger = logging.getLogger("cocotb.shift_register")
 
-    clock = Clock(dut.clk, 10, unit="ns")
+    clock = Clock(dut.s_clk, 10, unit="ns")
     register = ShiftRegisterDUT(dut, logger)
     register.disable()
 
@@ -118,7 +118,7 @@ async def pattern(dut):
 @cocotb.test()
 async def edge_test(dut):
     logger = logging.getLogger("cocotb.shift_register")
-    clock = Clock(dut.clk, 10, unit="ns")
+    clock = Clock(dut.s_clk, 10, unit="ns")
     register = ShiftRegisterDUT(dut, logger)
     clock.start(start_high=False)
 
