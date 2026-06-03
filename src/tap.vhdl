@@ -41,7 +41,7 @@ begin
         port map (
             nrst  => nrst,
             en    => bypass_reg_en,
-            s_clk => tck,
+            clk   => tck,
             s_in  => tdi,
             s_out => bypass_reg_out
         );

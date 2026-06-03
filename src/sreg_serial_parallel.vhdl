@@ -9,12 +9,12 @@ entity sreg_serial_parallel is
     port (
         nrst  : in std_logic;
         en  : in std_logic;
+        clk : in std_logic;
+        parallel_en : in std_logic;
 
-        s_clk : in std_logic;
         s_in  : in std_logic;
         s_out : out std_logic;
 
-        p_clk  : in std_logic;
         p_in  : in std_logic_vector(N - 1 downto 0);
         p_out : out std_logic_vector(N - 1 downto 0)
     );
@@ -26,30 +26,27 @@ architecture rtl of sreg_serial_parallel is
     signal out_bit : std_logic := '0';
 begin
 
-    process (s_clk, nrst)
+    process (clk, nrst)
     begin
         if nrst = '0' then
             data    <= (others => '0');
             out_bit <= '0';
-
-        elsif rising_edge(s_clk) then
+        elsif rising_edge(clk) then
             if en = '1' then
-                if N = 1 then
-                    data(0) <= s_in;
-                else
-                    data <= s_in & data(N - 1 downto 1);
+                if parallel_en = '0' then
+                    if N = 1 then
+                        data(0) <= s_in;
+                    else
+                        data <= s_in & data(N - 1 downto 1);
+                    end if;
+                elsif parallel_en = '1' then
+                    data <= p_in;
                 end if;
             end if;
-
-        elsif falling_edge(s_clk) then
-            if en = '1' then
+        elsif falling_edge(clk) then
+            if en = '1' and parallel_en /= '1' then
                 out_bit <= data(0);
             end if;
-        end if;
-
-        if rising_edge(p_clk) then
-            data <= p_in;
-            out_bit <= p_in(0);
         end if;
     end process;
 

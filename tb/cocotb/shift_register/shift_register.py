@@ -11,7 +11,7 @@ from jtag.util import randint
 class ShiftRegisterDUT:
     def __init__(self, dut, logger):
         self.dut = dut
-        self.clk = dut.s_clk
+        self.clk = dut.clk
         self.nrst = dut.nrst
         self.en = dut.en
         self.data_in = dut.s_in
@@ -38,20 +38,22 @@ class ShiftRegisterDUT:
 
     async def shift(self, values: LogicArray):
         ret = []
-        for i, val in enumerate(values):
+        # idx from MSB
+        for i, val in enumerate(values[::]):
             await NextTimeStep()
             self.data_in.value = val
             await RisingEdge(self.clk)
             await ReadOnly()
             self.logger.debug(f"Cycle {i}: data_in={self.data_in}, data_out={self.data_out.value}")
             ret.append(self.data_out.value)
-        return LogicArray(ret)
+        # MSB will come out first
+        return LogicArray(ret[::])
 
 @cocotb.test()
 async def reset_test(dut):
     logger = logging.getLogger("cocotb.shift_register")
 
-    clock = Clock(dut.s_clk, 10, unit="ns")
+    clock = Clock(dut.clk, 10, unit="ns")
     register = ShiftRegisterDUT(dut, logger)
     register.disable()
     clock.start(start_high=False)
@@ -67,7 +69,7 @@ async def reset_test(dut):
 async def enable_test(dut):
     logger = logging.getLogger("cocotb.shift_register")
 
-    clock = Clock(dut.s_clk, 10, unit="ns")
+    clock = Clock(dut.clk, 10, unit="ns")
     register = ShiftRegisterDUT(dut, logger)
     register.disable()
     clock.start(start_high=False)
@@ -82,7 +84,7 @@ async def enable_test(dut):
 async def all_ones(dut):
     logger = logging.getLogger("cocotb.shift_register")
 
-    clock = Clock(dut.s_clk, 10, unit="ns")
+    clock = Clock(dut.clk, 10, unit="ns")
     register = ShiftRegisterDUT(dut, logger)
     register.disable()
     clock.start(start_high=False)
@@ -99,7 +101,7 @@ async def all_ones(dut):
 async def pattern(dut):
     logger = logging.getLogger("cocotb.shift_register")
 
-    clock = Clock(dut.s_clk, 10, unit="ns")
+    clock = Clock(dut.clk, 10, unit="ns")
     register = ShiftRegisterDUT(dut, logger)
     register.disable()
 
@@ -118,7 +120,7 @@ async def pattern(dut):
 @cocotb.test()
 async def edge_test(dut):
     logger = logging.getLogger("cocotb.shift_register")
-    clock = Clock(dut.s_clk, 10, unit="ns")
+    clock = Clock(dut.clk, 10, unit="ns")
     register = ShiftRegisterDUT(dut, logger)
     clock.start(start_high=False)
 
