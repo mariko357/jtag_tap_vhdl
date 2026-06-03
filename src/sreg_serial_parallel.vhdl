@@ -4,7 +4,8 @@ use ieee.numeric_std.all;
 
 entity sreg_serial_parallel is
     generic (
-        N : natural := 32
+        N : natural := 32;
+        RESET_VALUE : std_logic_vector(N - 1 downto 0) := (others => '0')
     );
     port (
         nrst  : in std_logic;
@@ -29,7 +30,7 @@ begin
     process (clk, nrst)
     begin
         if nrst = '0' then
-            data    <= (others => '0');
+            data    <= RESET_VALUE;
             out_bit <= '0';
         elsif rising_edge(clk) then
             if en = '1' then

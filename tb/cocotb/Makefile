@@ -11,4 +11,4 @@ all:
 clean:
 	find . -name "_sim_build*" -type d -exec rm -rf {} + ; \
 	find . -name "results*.xml" -delete ; \
-	find . -name "*.ghw" -deletecommences before fi
+	find . -name "*.ghw" -delete

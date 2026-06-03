@@ -9,6 +9,7 @@ from cocotb.types import LogicArray, Range
 from jtag.states import JTAGState
 from jtag.nav import navigate
 from jtag.util import randint, randLogicArray
+from jtag.ir import IR_WIDTH, IR_IDCODE, IR_OPCODE_BYPASS
 
 
 class TapDUT:
@@ -19,6 +20,8 @@ class TapDUT:
         self.tdi = dut.tdi
         self.tdo = dut.tdo
         self.fsm_state = dut.fsm.fsm_state
+
+        self.ir = dut.ir
 
         self.logger = logger
 
@@ -144,3 +147,18 @@ async def high_z_when_not_in_scan(dut):
                                 f"{"Z" if state not in [JTAGState.SHIFT_DR, JTAGState.SHIFT_IR] else "!Z"}")
 
         await tap.reset()
+
+# 7.2
+@cocotb.test()
+async def test_ir_after_reset(dut):
+    logger = logging.getLogger("cocotb.tap")
+
+    clock = Clock(dut.tck, 10, unit="us")
+    tap = TapDUT(dut, logger)
+    clock.start(start_high=False)
+
+    await tap.reset()
+    assert tap.state == JTAGState.TEST_LOGIC_RESET, (f"expected TEST_LOGIC_RESET after reset, got {tap.state.name}")
+    assert tap.ir.value == IR_IDCODE, (f"expect IDCODE after reset, got {tap.ir.value}")
+
+

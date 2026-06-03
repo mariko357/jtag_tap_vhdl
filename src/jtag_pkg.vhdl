@@ -65,9 +65,15 @@ constant TMS_SHIFT_TO_EXIT1         : std_logic_vector := "1";
 
 -- IR OPCODES
 
+constant IR_WIDTH : NATURAL := 5;
+constant IR_IDCODE : std_logic_vector(IR_WIDTH - 1 downto 0) := "11011";
+
+-- 7.2.1
+constant CAPTURE_IR_VALUE : std_logic_vector(IR_WIDTH - 1 downto 0) := (1 => '1', 0 => '0', others => '0');
+
 -- Required (8.2.1)
 
-constant IR_OPCODE_BYPASS : std_logic_vector(31 downto 0) := (others => '1');
+constant IR_OPCODE_BYPASS : std_logic_vector(IR_WIDTH - 1 downto 0) := (others => '1');
 
 -- constant IR_OPCODE_SAMPLE
 
