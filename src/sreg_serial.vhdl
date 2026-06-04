@@ -5,7 +5,7 @@ use ieee.numeric_std.all;
 entity sreg_serial is
     generic (
         N : natural := 32;
-        RESET_VALUE : std_logic_vector(N - 1 downto 0) := (others => '0')
+        RESET_VALUE : std_logic_vector
     );
     port (
         nrst  : in std_logic;
@@ -18,7 +18,7 @@ entity sreg_serial is
 end sreg_serial;
 
 architecture rtl of sreg_serial is
-    signal data    : std_logic_vector(N - 1 downto 0) := (others => '0');
+    signal data    : std_logic_vector(N - 1 downto 0) := RESET_VALUE;
     -- Required because of the driving out on the falling clock edge
     signal out_bit : std_logic := '0';
 begin
@@ -26,7 +26,7 @@ begin
     process (clk, nrst)
     begin
         if nrst = '0' then
-            data    <= (others => '0');
+            data    <= RESET_VALUE;
             out_bit <= '0';
 
         elsif rising_edge(clk) then

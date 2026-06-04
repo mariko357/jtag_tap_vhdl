@@ -22,6 +22,6 @@ def test_shift_register(n):
         hdl_toplevel="sreg_serial",
         test_module="shift_register",
         build_dir=build_dir,
-        parameters={"N": n},
+        parameters={"N": n, "RESET_VALUE": "0" * n},
         plusargs=[f"--wave={build_dir}/shift_register_N{n}.ghw"],
     )

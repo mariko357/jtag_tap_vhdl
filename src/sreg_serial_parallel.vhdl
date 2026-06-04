@@ -5,7 +5,8 @@ use ieee.numeric_std.all;
 entity sreg_serial_parallel is
     generic (
         N : natural := 32;
-        RESET_VALUE : std_logic_vector(N - 1 downto 0) := (others => '0')
+        -- RESET_VALUE : std_logic_vector(N - 1 downto 0) := (others => '0')
+        RESET_VALUE : std_logic_vector
     );
     port (
         nrst  : in std_logic;

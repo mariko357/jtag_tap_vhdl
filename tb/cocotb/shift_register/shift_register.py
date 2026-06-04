@@ -38,7 +38,7 @@ class ShiftRegisterDUT:
 
     async def shift(self, values: LogicArray):
         ret = []
-        # idx from MSB
+        values = LogicArray(values._get_array()[::-1])
         for i, val in enumerate(values[::]):
             await NextTimeStep()
             self.data_in.value = val
@@ -46,8 +46,8 @@ class ShiftRegisterDUT:
             await ReadOnly()
             self.logger.debug(f"Cycle {i}: data_in={self.data_in}, data_out={self.data_out.value}")
             ret.append(self.data_out.value)
-        # MSB will come out first
-        return LogicArray(ret[::])
+
+        return LogicArray(ret[::-1])
 
 @cocotb.test()
 async def reset_test(dut):

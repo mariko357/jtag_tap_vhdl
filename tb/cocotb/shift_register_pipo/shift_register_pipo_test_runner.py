@@ -22,6 +22,6 @@ def test_shift_register_pipo(n):
         hdl_toplevel="sreg_serial_parallel",
         test_module="shift_register_pipo",
         build_dir=build_dir,
-        parameters={"N": n},
+        parameters={"N": n, "RESET_VALUE": "0" * n},
         plusargs=[f"--wave={build_dir}/shift_register_pipo_N{n}.ghw"],
     )

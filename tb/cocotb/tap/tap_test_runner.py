@@ -10,6 +10,7 @@ SOURCES = [
     ROOT / "src" / "sreg_serial.vhdl",
     ROOT / "src" / "sreg_serial_parallel.vhdl",
     ROOT / "src" / "tap_fsm.vhdl",
+    ROOT / "src" / "ir_decoder.vhdl",
     ROOT / "src" / "tap.vhdl",
 ]
 
