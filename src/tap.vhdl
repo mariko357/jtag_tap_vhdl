@@ -31,6 +31,8 @@ architecture rtl of tap is
     signal ir_sreg_p_out : std_logic_vector(IR_WIDTH - 1 downto 0) := IR_OPCODE_IDCODE;
 
 
+    signal tdo_sel : std_logic_vector(1 downto 0) := "00";
+
     signal dr_serial_out : std_logic := 'Z';
     signal dr_parallel_mode_enable : std_logic := '0';
     signal dr_sreg_en : std_logic := '0';
@@ -117,32 +119,55 @@ begin
             p_out => dr_idcode_out_dummy
         );
 
-    process(
-        tck
-    )
+    -- nrst (rising edge)
+    process(tck)
     begin
         if rising_edge(tck) then
             if state = TEST_LOGIC_RESET then
                 nrst <= '0';
-            else 
+            else
                 nrst <= '1';
             end if;
-        elsif falling_edge(tck) then
-                if state = TEST_LOGIC_RESET then
-                    ir <= IR_OPCODE_IDCODE;
-                elsif state = UPDATE_IR then
-                    ir <= ir_sreg_p_out;
-                end if;
         end if;
     end process;
+
+    -- ir (falling edge)
+    process(tck)
+    begin
+        if falling_edge(tck) then
+            case (state) is
+                when TEST_LOGIC_RESET =>
+                    ir <= IR_OPCODE_IDCODE;
+                when UPDATE_IR =>
+                    ir <= ir_sreg_p_out;
+                when others =>
+                    null;
+            end case;
+        end if;
+    end process;
+
+    -- TDO source select: falling-edge clocked, enable only (no data signals)
+    process(tck)
+    begin
+        if falling_edge(tck) then
+            case state is
+                when SHIFT_IR => tdo_sel <= "01";
+                when SHIFT_DR => tdo_sel <= "10";
+                when others   => tdo_sel <= "00";
+            end case;
+        end if;
+    end process;
+
+    -- TDO mux
+    tdo <= ir_sreg_out   when tdo_sel = "01" else
+           dr_serial_out when tdo_sel = "10" else
+           'Z';
 
     -- combinational FSM
     process (
         all
     )
     begin
-        tdo <= 'Z';
-
         ir_sreg_en <= '0';
         ir_parallel_mode_enable <= '0';
 
@@ -156,7 +181,6 @@ begin
 
             when SHIFT_DR =>
                 dr_sreg_en <= '1';
-                tdo <= dr_serial_out;
 
             when CAPTURE_IR =>
                 ir_sreg_en <= '1'; -- Allow latching in the data
@@ -164,7 +188,6 @@ begin
 
             when SHIFT_IR =>
                 ir_sreg_en <= '1';
-                tdo <= ir_sreg_out;
 
             when others =>
             null;

@@ -30,11 +30,7 @@ begin
         bypass_en <= '0';
         idcode_en <= '0';
 
-        serial_out <= 'Z';
         case(ir) is
-            when IR_OPCODE_BYPASS =>
-                bypass_en <= '1';
-                serial_out <= bypass_s_out;
 
             when IR_OPCODE_IDCODE =>
                 idcode_en <= '1';

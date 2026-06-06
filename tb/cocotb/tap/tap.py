@@ -4,7 +4,7 @@ import logging
 import itertools
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import NextTimeStep
+from cocotb.triggers import NextTimeStep, RisingEdge, FallingEdge, ReadOnly
 from cocotb.types import LogicArray, Range, Logic
 
 from jtag.states import JTAGState
@@ -53,33 +53,6 @@ async def reset_test(dut):
     )
 
 
-@cocotb.test()
-async def shift_test(dut):
-    # TODO: after adding the DR registers
-    return
-    tap = _make(dut)
-    await tap.reset()
-
-    await tap.goto(JTAGState.TEST_LOGIC_RESET, JTAGState.SHIFT_DR)
-    assert tap.state == JTAGState.SHIFT_DR, (f"expected SHIFT_DR, got {tap.state.name}")
-
-    for _ in range(128):
-        pattern = randLogicArray(Range(31, "downto", 0))
-        _ = await tap.shift(pattern)
-        shift_out = await tap.shift(LogicArray(["0"] * 32))
-        assert shift_out == pattern, (f"Shifted-in and shifted-out patterns do not match:"
-                                      f" expected {pattern}, got {shift_out}")
-
-    await tap.goto(tap.state, JTAGState.SHIFT_IR)
-    assert tap.state == JTAGState.SHIFT_IR, (f"expected SHIFT_IR, got {tap.state.name}")
-
-    for _ in range(128):
-        pattern = randLogicArray(Range(31, "downto", 0))
-        _ = await tap.shift(pattern)
-        shift_out = await tap.shift(LogicArray(["0"] * 32))
-        assert shift_out == pattern, (f"Shifted-in and shifted-out patterns do not match:"
-                                      f" expected {pattern}, got {shift_out}")
-
 # 4.5.1
 @cocotb.test()
 async def high_z_when_not_in_scan(dut):
@@ -91,6 +64,7 @@ async def high_z_when_not_in_scan(dut):
     tap.logger.info(states)
     for state in states:
         await tap.goto(state, JTAGState.TEST_LOGIC_RESET)
+        await ReadOnly()
         assert tap.state == state, (f"Did not read expected state from DUT: {state}")
         assert (tap.tdo.value == "Z" if state not in [JTAGState.SHIFT_DR, JTAGState.SHIFT_IR] else
         tap.tdo.value != "Z"), (f"Unexpected TDO value in state {state}: {tap.tdo.value}, should be:"
@@ -106,14 +80,25 @@ async def test_ir_after_reset(dut):
     assert tap.state == JTAGState.TEST_LOGIC_RESET, (f"expected TEST_LOGIC_RESET after reset, got {tap.state.name}")
     assert tap.ir.value == IROpcode.IDCODE, (f"expect IDCODE after reset, got {tap.ir.value}")
 
-
 @cocotb.test()
 async def test_ir_sreg_after_capture(dut):
     tap = _make(dut)
     await tap.reset()
-    await tap.goto(JTAGState.CAPTURE_IR, JTAGState.TEST_LOGIC_RESET)
-    await tap.goto(JTAGState.CAPTURE_IR, JTAGState.RUN_TEST_IDLE)
+    await tap.goto(JTAGState.CAPTURE_IR)
+    await tap.goto(JTAGState.RUN_TEST_IDLE)
     assert tap.ir.value == CAPTURE_IR_VALUE, (f"expect capture value in IR after Capture-IR, got {tap.ir.value}")
+
+@cocotb.test()
+async def test_ir_latch_edge(dut):
+    tap = _make(dut)
+    await tap.reset()
+    await tap.goto(JTAGState.SHIFT_IR)
+    _ = await tap.shift(IROpcode.BYPASS)
+    await tap.goto(JTAGState.UPDATE_IR)
+    assert tap.ir.value == IROpcode.IDCODE, f"expect IDCODE after reset, got {tap.ir.value}"
+    await FallingEdge(tap.tck)
+    await ReadOnly()
+    assert tap.ir.value == IROpcode.BYPASS, (f"expect new IR value after UPDATE_IR, got {tap.ir.value}")
 
 @cocotb.test()
 async def test_ir_shift_in_out(dut):
@@ -131,13 +116,14 @@ async def test_idcode_shift_out(dut):
     IDCODE = IDCODE_RESET_VALUE
 
     await tap.reset()
-    # After reset the IR holds IDCODE, so the DR path selects the IDCODE register.
     await NextTimeStep()
+    # After reset the IR holds IDCODE, so the DR path selects the IDCODE register.
     assert tap.ir.value == IROpcode.IDCODE, (f"expected IDCODE in IR after reset, got {tap.ir.value}")
     assert tap.state == JTAGState.TEST_LOGIC_RESET, (f"expected TEST_LOGIC_RESET after reset, got {tap.state.name}")
 
+    await NextTimeStep()
     # Capture-DR loads the IDCODE into the DR shift register; Shift-DR clocks it out.
-    await tap.goto(JTAGState.SHIFT_DR, JTAGState.TEST_LOGIC_RESET)
+    await tap.goto(JTAGState.SHIFT_DR)
     await NextTimeStep()
     assert tap.state == JTAGState.SHIFT_DR, (f"expected SHIFT_DR, got {tap.state.name}")
 
@@ -174,4 +160,25 @@ async def test_bypass_len(dut):
     assert idx == 1, (f"Bypass register len is non-1 "
                                                 f"expected len: 1, got {shift_out.index(Logic('1'))},"
                                                 f" full sequence: {shift_out}")
+
+#8.1.1d
+@cocotb.test()
+async def test_unknown_ir(dut):
+    tap = _make(dut)
+    await tap.reset()
+    all_opcodes = [LogicArray(i, Range(IR_WIDTH - 1, "downto", 0)) for i in range(0, 2 ** IR_WIDTH)]
+    for opcode in all_opcodes:
+        if opcode in IROpcode():
+            tap.logger.info(f"Skipping IR opcode: {opcode}, in {IROpcode()}")
+            continue
+        await tap.load_ir(opcode)
+        await tap.goto(JTAGState.RUN_TEST_IDLE)
+
+        for reg in tap.dr:
+            if reg.ir_opcode == IROpcode.BYPASS:
+                assert reg.is_selected == True, (f"Expected BYPASS DR to be enabled for unknown IR opcode {opcode}, "
+                                              f"got {reg.is_selected}")
+            else:
+                assert reg.is_selected == False, (f"Expected non-BYPASS DR to be disabled for unknown IR opcode {opcode}, "
+                                               f"got reg: {reg.ir_opcode}")
 
