@@ -3,7 +3,8 @@ from __future__ import annotations
 import logging
 import cocotb
 from cocotb.clock import Clock
-from jtag.shift_register_base import ShiftRegisterDUT, _reset_test, _enable_test, _all_ones, _pattern, _edge_test
+from jtag.shift_register_base import (ShiftRegisterDUT, _reset_test, _enable_test, _all_ones,
+                                      _pattern, _edge_test, _enable_mid_stream_test, _async_reset_test)
 
 
 def _make(dut):
@@ -49,3 +50,16 @@ async def edge_test(dut):
     register = _make(dut)
     await register.reset()
     await _edge_test(register)
+
+@cocotb.test()
+async def mid_stream_en_test(dut):
+    register = _make(dut)
+    await register.reset()
+    register.enable()
+
+    await _enable_mid_stream_test(register)
+
+@cocotb.test()
+async def async_reset_test(dut):
+    register = _make(dut)
+    await _async_reset_test(register)

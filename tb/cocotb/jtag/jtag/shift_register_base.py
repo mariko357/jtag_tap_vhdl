@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import os
 from cocotb.clock import Clock
-from cocotb.triggers import RisingEdge, FallingEdge, ReadOnly, NextTimeStep
+from cocotb.triggers import RisingEdge, FallingEdge, ReadOnly, NextTimeStep, Timer
 from cocotb.types import LogicArray, Range
 from jtag.util import randLogicArray
 
@@ -51,6 +51,9 @@ class ShiftRegisterDUT:
 
 
 async def _reset_test(register: ShiftRegisterDUT):
+    assert register.data_out.value == register.reset_value[0], (f"Output bit not reset to the reset value bit,"
+                                                          f"expected: {register.reset_value[0]}, "
+                                                          f"actual: {register.data_out.value}")
     register.enable()
     shift = await register.shift(LogicArray(["1" for _ in range(register.width)]))
     assert shift == register.reset_value, (f"Unexpected data in the shift register after reset, "
@@ -108,4 +111,45 @@ async def _edge_test(register: ShiftRegisterDUT):
         await FallingEdge(register.clk)
         await ReadOnly()
         expected_out = int(val) if register.width == 1 else (previous_data >> 1) & 1
-        assert int(register.data_out.value) == expected_out, f"data_out incorrect on cycle {i}: expected {expected_out}, got {register.data_out.value}"
+        assert int(
+            register.data_out.value) == expected_out, f"data_out incorrect on cycle {i}: expected {expected_out}, got {register.data_out.value}"
+
+async def _enable_mid_stream_test(register: ShiftRegisterDUT):
+    if register.width == 1:
+        register.logger.warning("Skipping mid-stream enable test for 1-bit register")
+        return
+
+    test_pattern_full = randLogicArray(Range(register.width - 1, 'downto', 0))
+    half = register.width // 2
+    bits = list(test_pattern_full)
+    test_pattern_h = LogicArray(bits[:half], Range(register.width - 1, 'downto', half))
+    test_pattern_l = LogicArray(bits[half:], Range(half - 1, 'downto', 0))
+
+    await register.shift(test_pattern_l)
+    await NextTimeStep()
+    register.disable()
+    await register.shift(randLogicArray(Range(register.width - 1, 'downto', 0)))
+    await NextTimeStep()
+    register.enable()
+    await register.shift(test_pattern_h)
+    shift_out = await register.shift(LogicArray(["0" for _ in range(register.width)]))
+
+    register.logger.info(f"register.width = {register.width}, test_pattern_len = {len(test_pattern_full)}")
+    register.logger.info(f"{test_pattern_h}, len: {len(test_pattern_h)}")
+    register.logger.info(f"{test_pattern_l}, len: {len(test_pattern_l)}")
+    register.logger.info(f"h range: {test_pattern_h.range}, l range: {test_pattern_l.range}")
+    assert shift_out == test_pattern_full, (f"Mid-stream enable test failed:"
+                                            f" expected {test_pattern_full}, got {shift_out}")
+
+async def _async_reset_test(register: ShiftRegisterDUT):
+    await register.reset()
+    register.enable()
+    _ = await register.shift(randLogicArray(Range(register.width - 1, 'downto', 0)))
+    await Timer(3, units="ns")
+    register.nrst.value = 0
+    await Timer(1, units="ns")
+    register.nrst.value = 1
+    await RisingEdge(register.clk)
+    assert register.data_internal.value == register.reset_value, (
+        f"Async Reset test failed: expected {register.reset_value}, got {register.data_internal.value}"
+    )
