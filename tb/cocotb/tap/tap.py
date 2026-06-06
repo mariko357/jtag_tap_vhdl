@@ -156,3 +156,22 @@ async def test_bypass_capture(dut):
     shift_out = await tap.shift(LogicArray("1" * 8))
     assert shift_out[0] == Logic("0"), (f"First bit after capture-DR is not 0, "
                                         f"got {shift_out[0]}, full sequence: {shift_out}")
+
+#10.0.1a
+@cocotb.test()
+async def test_bypass_len(dut):
+    tap = _make(dut)
+    await tap.reset()
+    await tap.load_ir(IROpcode.BYPASS)
+    await tap.goto(JTAGState.SHIFT_DR)
+    shift_out = await tap.shift(LogicArray("1" * 8))
+    idx = -1
+    try:
+        # 1st one from the end
+        idx = list(shift_out)[::-1].index("1")
+    except ValueError:
+        assert (f"Did not find '1' in shift_out, expected bypass length of 1, got {shift_out}")
+    assert idx == 1, (f"Bypass register len is non-1 "
+                                                f"expected len: 1, got {shift_out.index(Logic('1'))},"
+                                                f" full sequence: {shift_out}")
+
