@@ -15,7 +15,7 @@ from jtag.ir import (IR_WIDTH, IDCODE_DR_WIDTH, IROpcode,
 
 from jtag.tap_base import TapDUT
 
-def _make(dut):
+def _make(dut) -> TapDUT:
     clock = Clock(dut.tck, 10, unit="ns")
     tap = TapDUT(dut, logging.getLogger("cocotb.TAP"))
     clock.start(start_high=False)
@@ -87,6 +87,10 @@ async def test_ir_sreg_after_capture(dut):
     await tap.goto(JTAGState.CAPTURE_IR)
     await tap.goto(JTAGState.RUN_TEST_IDLE)
     assert tap.ir.value == CAPTURE_IR_VALUE, (f"expect capture value in IR after Capture-IR, got {tap.ir.value}")
+    await tap.goto(JTAGState.CAPTURE_IR)
+    await tap.goto(JTAGState.SHIFT_IR)
+    shift_out = await tap.shift(LogicArray("0" * IR_WIDTH))
+    assert shift_out == CAPTURE_IR_VALUE, (f"expect capture value in IR after Capture-IR, got {shift_out}")
 
 @cocotb.test()
 async def test_ir_latch_edge(dut):
@@ -123,14 +127,16 @@ async def test_idcode_shift_out(dut):
 
     await NextTimeStep()
     # Capture-DR loads the IDCODE into the DR shift register; Shift-DR clocks it out.
-    await tap.goto(JTAGState.SHIFT_DR)
-    await NextTimeStep()
-    assert tap.state == JTAGState.SHIFT_DR, (f"expected SHIFT_DR, got {tap.state.name}")
+    for i in range(3):
+        await tap.goto(JTAGState.SHIFT_DR)
+        await NextTimeStep()
+        assert tap.state == JTAGState.SHIFT_DR, (f"expected SHIFT_DR, got {tap.state.name}")
 
-    value = await tap.shift(LogicArray(["0"] * IDCODE_DR_WIDTH))
+        value = await tap.shift(LogicArray(["0"] * IDCODE_DR_WIDTH))
 
-    assert value == IDCODE, (f"expected IDCODE {IDCODE}, "
-                             f"got {value}")
+        assert value == IDCODE, (f"expected IDCODE {IDCODE}, "
+                                 f"got {value}")
+        await tap.goto(JTAGState.RUN_TEST_IDLE)
 
 # 10.1.1b - Test the value of the bypass DR after capture
 @cocotb.test()
@@ -182,3 +188,90 @@ async def test_unknown_ir(dut):
                 assert reg.is_selected == False, (f"Expected non-BYPASS DR to be disabled for unknown IR opcode {opcode}, "
                                                f"got reg: {reg.ir_opcode}")
 
+@cocotb.test()
+async def test_dr_pause(dut):
+    """IR shift register is not disturbed by TDI toggling in Pause-IR."""
+    tap = _make(dut)
+    await tap.reset()
+
+    dr_range = Range(tap.dr.idcode.width - 1, 'downto', 0)
+
+    test_pattern_full = randLogicArray(dr_range)
+    half = tap.dr.bypass.width // 2
+    bits = list(test_pattern_full)
+    test_pattern_h = bits[:half]
+    test_pattern_l = bits[half:]
+
+    await tap.goto(JTAGState.SHIFT_DR)
+    part1 = await tap.shift(LogicArray(test_pattern_l), exit=True)
+    await tap.goto(JTAGState.PAUSE_DR)
+    await tap.tms_seq(LogicArray("0" * 64))
+    await tap.goto(JTAGState.SHIFT_DR)
+    part2 = await tap.shift(LogicArray(test_pattern_h), exit=False)
+    part3 = await tap.shift(randLogicArray(dr_range), exit=True)
+
+    assert part3 == test_pattern_full, (f"Expected {test_pattern_full}, "
+                                                       f"got {part3}")
+    await tap.reset()
+
+    await tap.goto(JTAGState.SHIFT_DR)
+    part1 = await tap.shift(LogicArray(test_pattern_l), exit=True)
+    await tap.goto(JTAGState.PAUSE_DR)
+    await tap.tms_seq(LogicArray("0" * 64))
+    await tap.goto(JTAGState.SHIFT_DR)
+    part2 = await tap.shift(LogicArray(test_pattern_h), exit=True)
+
+    assert LogicArray(list(part2) + list(part1)) == IDCODE_RESET_VALUE, (f"Expected {IDCODE_RESET_VALUE}, "
+                                        f"got {LogicArray(list(part2) + list(part1))}")
+
+
+@cocotb.test()
+async def test_ir_pause(dut):
+    """IR shift register is not disturbed by TDI toggling in Pause-IR."""
+    tap = _make(dut)
+    await tap.reset()
+
+    test_pattern_full = randLogicArray(Range(IR_WIDTH - 1, "downto", 0))
+    half = IR_WIDTH // 2
+    bits = list(test_pattern_full)
+    test_pattern_h = bits[:half]
+    test_pattern_l = bits[half:]
+
+    await tap.goto(JTAGState.SHIFT_IR)
+    part1 = await tap.shift(LogicArray(test_pattern_l), exit=True)
+    await tap.goto(JTAGState.PAUSE_IR)
+    await tap.tms_seq(LogicArray("0" * 32))
+    await tap.goto(JTAGState.SHIFT_IR)
+    part2 = await tap.shift(LogicArray(test_pattern_h), exit=False)
+
+    part3 = await tap.shift(randLogicArray(Range(IR_WIDTH - 1, "downto", 0)), exit=True)
+
+    assert part3 == test_pattern_full, (f"Expected {test_pattern_full}, "
+                                                       f"got {part3}")
+
+@cocotb.test()
+async def test_tdo_timing(dut):
+    tap = _make(dut)
+    await tap.reset()
+
+    await tap.goto(JTAGState.CAPTURE_DR)
+    # Have to do it maually, since goto handles this for us
+    tap.tms.value = "0"
+    await RisingEdge(tap.tck)
+    await ReadOnly()
+    assert tap.state == JTAGState.SHIFT_DR, f"Expected {JTAGState.SHIFT_DR}, got {tap.state}"
+    assert tap.tdo.value == "Z", f"Expected Z, got {tap.tdo.value}"
+    await FallingEdge(tap.tck)
+    await ReadOnly()
+    assert tap.tdo.value != "Z", f"Expected !Z, got {tap.tdo.value}"
+
+    await tap.goto(JTAGState.CAPTURE_IR)
+    # Have to do it maually, since goto handles this for us
+    tap.tms.value = "0"
+    await RisingEdge(tap.tck)
+    await ReadOnly()
+    assert tap.state == JTAGState.SHIFT_IR, f"Expected {JTAGState.SHIFT_IR}, got {tap.state}"
+    assert tap.tdo.value == "Z", f"Expected Z, got {tap.tdo.value}"
+    await FallingEdge(tap.tck)
+    await ReadOnly()
+    assert tap.tdo.value != "Z", f"Expected !Z, got {tap.tdo.value}"

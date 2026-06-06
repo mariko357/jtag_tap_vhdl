@@ -160,8 +160,8 @@ begin
 
     -- TDO mux
     tdo <= ir_sreg_out   when tdo_sel = "01" else
-           dr_serial_out when tdo_sel = "10" else
-           'Z';
+            dr_serial_out when tdo_sel = "10" else
+            'Z';
 
     -- combinational FSM
     process (
