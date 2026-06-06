@@ -47,8 +47,10 @@ class TapDUT:
         """Drive 5 TMS=1 pulses — reaches TEST_LOGIC_RESET from any state."""
         await self.tms_seq(LogicArray("11111"))
 
-    async def goto(self, state_from: JTAGState, state_to: JTAGState) -> list[JTAGState]:
+    async def goto(self, state_to: JTAGState, state_from: None | JTAGState = None) -> list[JTAGState]:
         """Navigate from current state to target using precomputed TMS sequence."""
+        if state_from is None:
+            state_from = JTAGState(self.state.value)
         seq, tms = navigate(state_from, state_to)
         if self.state != state_from:
             self.logger.warning(f"Current state {self.state.name}"
@@ -74,3 +76,11 @@ class TapDUT:
             shift_out.append(self.tdo.value)
 
         return LogicArray(shift_out[::-1])
+
+    async def load_ir(self, ir_value: LogicArray) -> None:
+        """Load instruction register with given value."""
+        assert len(ir_value) == len(self.ir), \
+            (f"IR value length {len(ir_value)} does not match IR width {len(self.ir)}")
+        await self.goto(JTAGState.SHIFT_IR)
+        await self.shift(ir_value)
+        await self.goto(JTAGState.UPDATE_IR)
