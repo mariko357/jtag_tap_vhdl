@@ -23,16 +23,18 @@ entity sreg_serial_parallel is
 end sreg_serial_parallel;
 
 architecture rtl of sreg_serial_parallel is
-    signal data    : std_logic_vector(N - 1 downto 0) := (others => '0');
+    -- This is required because the generic vector is unconstrained and GHDL passes generics by y to z
+    constant RST   : std_logic_vector(N - 1 downto 0) := RESET_VALUE;
+    signal data    : std_logic_vector(N - 1 downto 0) := RST;
     -- Required because of the driving out on the falling clock edge
-    signal out_bit : std_logic := '0';
+    signal out_bit : std_logic := RST(0);
 begin
 
     process (clk, nrst)
     begin
         if nrst = '0' then
-            data    <= RESET_VALUE;
-            out_bit <= '0';
+            data    <= RST;
+            out_bit <= RST(0);
         elsif rising_edge(clk) then
             if en = '1' then
                 if parallel_en = '0' then

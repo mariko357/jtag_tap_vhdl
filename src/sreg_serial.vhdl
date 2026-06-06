@@ -18,7 +18,8 @@ entity sreg_serial is
 end sreg_serial;
 
 architecture rtl of sreg_serial is
-    signal data    : std_logic_vector(N - 1 downto 0) := RESET_VALUE;
+    constant RST   : std_logic_vector(N - 1 downto 0) := RESET_VALUE;
+    signal data    : std_logic_vector(N - 1 downto 0) := RST;
     -- Required because of the driving out on the falling clock edge
     signal out_bit : std_logic := '0';
 begin
@@ -26,7 +27,7 @@ begin
     process (clk, nrst)
     begin
         if nrst = '0' then
-            data    <= RESET_VALUE;
+            data    <= RST;
             out_bit <= '0';
 
         elsif rising_edge(clk) then
