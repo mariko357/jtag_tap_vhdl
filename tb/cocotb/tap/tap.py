@@ -167,26 +167,39 @@ async def test_bypass_len(dut):
                                                 f"expected len: 1, got {shift_out.index(Logic('1'))},"
                                                 f" full sequence: {shift_out}")
 
-#8.1.1d
+# 8.1.1c/d — a loaded instruction selects exactly one DR onto the TDI->TDO path;
+# known opcodes select their own DR, every unassigned code falls through to BYPASS.
 @cocotb.test()
-async def test_unknown_ir(dut):
+async def test_ir_selects_dr(dut):
     tap = _make(dut)
-    await tap.reset()
     all_opcodes = [LogicArray(i, Range(IR_WIDTH - 1, "downto", 0)) for i in range(0, 2 ** IR_WIDTH)]
     for opcode in all_opcodes:
-        if opcode in IROpcode():
-            tap.logger.info(f"Skipping IR opcode: {opcode}, in {IROpcode()}")
-            continue
+        await tap.reset()
         await tap.load_ir(opcode)
         await tap.goto(JTAGState.RUN_TEST_IDLE)
+        await NextTimeStep()
 
+        # Known opcodes select their own DR; anything else defaults to BYPASS (8.1.1d).
+        expected = tap.dr.bypass
         for reg in tap.dr:
-            if reg.ir_opcode == IROpcode.BYPASS:
-                assert reg.is_selected == True, (f"Expected BYPASS DR to be enabled for unknown IR opcode {opcode}, "
-                                              f"got {reg.is_selected}")
-            else:
-                assert reg.is_selected == False, (f"Expected non-BYPASS DR to be disabled for unknown IR opcode {opcode}, "
-                                               f"got reg: {reg.ir_opcode}")
+            if reg.ir_opcode == opcode:
+                expected = reg
+
+        assert expected.is_selected, (f"Expected DR {expected.ir_opcode} to be selected "
+                                      f"for IR opcode {opcode}")
+        for other in tap.dr:
+            if other is expected:
+                continue
+            assert not other.is_selected, (f"Expected DR {other.ir_opcode} to be deselected "
+                                           f"for IR opcode {opcode}")
+
+        # Capture-DR loads the selected register; observe its content directly (no shift-out).
+        await tap.goto(JTAGState.SHIFT_DR)
+        await ReadOnly()
+        assert expected.data == expected.capture_value, (f"Expected captured value "
+                                                         f"{expected.capture_value} in DR "
+                                                         f"{expected.ir_opcode}, got {expected.data}")
+        await NextTimeStep()
 
 @cocotb.test()
 async def test_dr_pause(dut):
@@ -275,3 +288,117 @@ async def test_tdo_timing(dut):
     await FallingEdge(tap.tck)
     await ReadOnly()
     assert tap.tdo.value != "Z", f"Expected !Z, got {tap.tdo.value}"
+
+# 4.4.1c / 9.2.1b — TDI appears at TDO without inversion (through the 1-bit BYPASS DR)
+@cocotb.test()
+async def test_dr_no_inversion(dut):
+    tap = _make(dut)
+    await tap.reset()
+    await tap.load_ir(IROpcode.BYPASS)
+    await tap.goto(JTAGState.SHIFT_DR)
+
+    pattern = randLogicArray(Range(15, "downto", 0))
+    shift_out = await tap.shift(pattern)
+
+    tin = list(pattern)[::-1]
+    tout = list(shift_out)[::-1]
+
+    assert tout[0] == Logic("0"), (f"Expected captured 0 as first bypass bit, "
+                                   f"got {tout[0]} (pattern={pattern}, out={shift_out})")
+    for i in range(1, len(tin)):
+        assert tout[i] == tin[i - 1], (
+            f"Non-inversion violated at bit {i}: tout={tout[i]} tin={tin[i-1]} "
+            f"(pattern={pattern}, out={shift_out})"
+        )
+
+
+# 9.3.1b / 6.2.1b — DR is clocked only in Capture-DR/Shift-DR (dr_sreg_en gating)
+@cocotb.test()
+async def test_dr_no_clock_outside_shift(dut):
+    """Positive guard: actively clocking TCK with TDI toggling in non-DR states
+    must not disturb the DR contents. Observe dr_idcode_out_dummy directly so we
+    never re-enter Capture-DR (which would reload and mask any corruption)."""
+    tap = _make(dut)
+    await tap.reset()
+    # Dwell one more TCK in TEST_LOGIC_RESET so the internal nrst (registered on
+    # the rising edge while state==TLR) asserts and resets the IDCODE DR to its
+    # reset value. Without this the register keeps residual data from the prior
+    # test (the sim/DUT is shared across the cocotb test sequence).
+    await FallingEdge(tap.tck)
+    tap.tms.value = 1
+    await RisingEdge(tap.tck)
+
+    # After reset IDCODE is selected and the DR holds the reset value.
+    await ReadOnly()
+    assert dut.dr_idcode_out_dummy.value == IDCODE_RESET_VALUE, (
+        f"expected IDCODE reset value after reset, got {dut.dr_idcode_out_dummy.value}")
+    await NextTimeStep()
+
+    # Case A — idle in RUN_TEST_IDLE while pulsing TCK and toggling TDI.
+    await tap.goto(JTAGState.RUN_TEST_IDLE)
+    await ReadOnly()
+    idcode_before = dut.dr_idcode_out_dummy.value
+    await NextTimeStep()
+    tap.tms.value = 0
+    for i in range(8):
+        await FallingEdge(tap.tck)
+        tap.tdi.value = i % 2
+        await RisingEdge(tap.tck)
+    await ReadOnly()
+    assert tap.state == JTAGState.RUN_TEST_IDLE, (
+        f"expected to stay in RUN_TEST_IDLE, got {tap.state.name}")
+    assert dut.dr_idcode_out_dummy.value == IDCODE_RESET_VALUE, (
+        f"DR changed while idling in RUN_TEST_IDLE: was {idcode_before}, "
+        f"now {dut.dr_idcode_out_dummy.value}")
+    await NextTimeStep()
+
+    # Case B — during an IR scan: SHIFT_IR toggles TDI on the IR path; the DR
+    # must be untouched. Default RTI route to SHIFT_IR passes SELECT_DR (not
+    # CAPTURE_DR), so the DR is never reloaded.
+    await tap.goto(JTAGState.SHIFT_IR)
+    await tap.shift(LogicArray("10101"), exit=False)
+    await ReadOnly()
+    assert dut.dr_idcode_out_dummy.value == IDCODE_RESET_VALUE, (
+        f"DR changed while shifting the IR: now {dut.dr_idcode_out_dummy.value}")
+
+
+# 4.4.1a — TDI is sampled on the rising edge of TCK
+@cocotb.test()
+async def test_tdi_sample_edge(dut):
+    tap = _make(dut)
+    await tap.reset()
+    await tap.load_ir(IROpcode.BYPASS)
+    await tap.goto(JTAGState.SHIFT_DR)
+
+    await ReadOnly()
+    assert dut.dr_bypass_out_dummy.value == "0", (
+        f"Expected captured BYPASS bit 0, got {dut.dr_bypass_out_dummy.value}")
+    await NextTimeStep()
+
+    # Keep TMS low so the FSM stays in SHIFT_DR across the manual edges.
+    tap.tms.value = 0
+
+    tap.tdi.value = 1
+    await RisingEdge(tap.tck)
+    await ReadOnly()
+    assert tap.state == JTAGState.SHIFT_DR, f"Expected {JTAGState.SHIFT_DR}, got {tap.state}"
+    assert dut.dr_bypass_out_dummy.value == "1", (
+        f"Expected stored bit 1 after rising edge, got {dut.dr_bypass_out_dummy.value}")
+    await NextTimeStep()
+
+    # Change TDI=0 mid-cycle; the falling edge must NOT sample it.
+    tap.tdi.value = 0
+    await FallingEdge(tap.tck)
+    await ReadOnly()
+    assert tap.state == JTAGState.SHIFT_DR, f"Expected {JTAGState.SHIFT_DR}, got {tap.state}"
+    assert dut.dr_bypass_out_dummy.value == "1", (
+        f"Expected stored bit unchanged (1) after falling edge, got {dut.dr_bypass_out_dummy.value}")
+    await NextTimeStep()
+
+    # Next rising edge samples the new TDI=0.
+    await RisingEdge(tap.tck)
+    await ReadOnly()
+    assert tap.state == JTAGState.SHIFT_DR, f"Expected {JTAGState.SHIFT_DR}, got {tap.state}"
+    assert dut.dr_bypass_out_dummy.value == "0", (
+        f"Expected stored bit 0 after next rising edge, got {dut.dr_bypass_out_dummy.value}")
+    await NextTimeStep()

@@ -1,6 +1,6 @@
-from cocotb.types import LogicArray, Logic
+from cocotb.types import LogicArray, Logic, Range
 
-from jtag.ir import IROpcode
+from jtag.ir import IROpcode, IDCODE_RESET_VALUE
 
 
 class DrBase:
@@ -18,6 +18,11 @@ class DrBase:
     def is_enabled(self) -> bool:
         return self.is_selected and Logic(self._dut.dr_sreg_en.value) == Logic('1')
 
+    @property
+    def data(self) -> LogicArray:
+        """Current parallel output (content) of the register, without shifting."""
+        return self.mapped_ports['p_out'].value
+
 
 class BypassDR(DrBase):
     def __init__(self, dut):
@@ -27,7 +32,10 @@ class BypassDR(DrBase):
             's_out':       dut.dr_bypass_reg_out,
             's_in':        dut.tdi,
             'parallel_en': dut.dr_parallel_mode_enable,
+            'p_out':       dut.dr_bypass_out_dummy,
         }
+        # Value the register holds after Capture-DR (10.1.1b).
+        self.capture_value = LogicArray("0", Range(0, "downto", 0))
 
 
 class IdcodeDR(DrBase):
@@ -38,7 +46,10 @@ class IdcodeDR(DrBase):
             's_out':       dut.dr_idcode_reg_out,
             's_in':        dut.tdi,
             'parallel_en': dut.dr_parallel_mode_enable,
+            'p_out':       dut.dr_idcode_out_dummy,
         }
+        # Value the register holds after Capture-DR.
+        self.capture_value = IDCODE_RESET_VALUE
 
 
 class DRdut:
