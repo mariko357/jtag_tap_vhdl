@@ -42,7 +42,7 @@ architecture rtl of tap is
     signal dr_idcode_reg_out : std_logic;
 
     signal dr_bypass_out_dummy : std_logic_vector(0 downto 0);
-    signal dr_idcode_out_dummy : std_logic_vector(31 downto 0);
+    signal dr_idcode_out_dummy : std_logic_vector(IDCODE_DR_WIDTH - 1 downto 0);
 begin
 
     fsm : entity work.tap_fsm
@@ -101,8 +101,8 @@ begin
 
     dr_idcode_reg : entity work.sreg_serial_parallel
         generic map (
-            N => 32,
-            RESET_VALUE => std_logic_vector(to_unsigned(1337, 32))
+            N => IDCODE_DR_WIDTH,
+            RESET_VALUE => IDCODE_RESET_VALUE
         )
         port map (
             nrst => nrst,
@@ -112,8 +112,8 @@ begin
 
             s_in => tdi,
             s_out => dr_idcode_reg_out,
-            
-            p_in => std_logic_vector(to_unsigned(1337, 32)),
+
+            p_in => IDCODE_RESET_VALUE,
             p_out => dr_idcode_out_dummy
         );
 

@@ -67,6 +67,11 @@ constant TMS_SHIFT_TO_EXIT1         : std_logic_vector := "1";
 
 constant IR_WIDTH : NATURAL := 5;
 
+constant IDCODE_DR_WIDTH : NATURAL := 32;
+
+-- IDCODE DR register value (loaded at reset and captured at Capture-DR)
+constant IDCODE_RESET_VALUE : std_logic_vector(IDCODE_DR_WIDTH - 1 downto 0) := std_logic_vector(to_unsigned(1337, IDCODE_DR_WIDTH));
+
 -- 7.2.1
 constant CAPTURE_IR_VALUE : std_logic_vector(IR_WIDTH - 1 downto 0) := (0 => '1', others => '0');
 

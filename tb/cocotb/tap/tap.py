@@ -10,7 +10,7 @@ from cocotb.types import LogicArray, Range
 from jtag.states import JTAGState
 from jtag.nav import navigate
 from jtag.util import randint, randLogicArray
-from jtag.ir import IR_WIDTH, IR_OPCODE_IDCODE, IR_OPCODE_BYPASS, CAPTURE_IR_VALUE
+from jtag.ir import IR_WIDTH, IDCODE_DR_WIDTH, IR_OPCODE_IDCODE, IR_OPCODE_BYPASS, CAPTURE_IR_VALUE, IDCODE_RESET_VALUE
 
 
 class TapDUT:
@@ -228,8 +228,7 @@ async def test_idcode_shift_out(dut):
     tap = TapDUT(dut, logger)
     clock.start(start_high=False)
 
-    # IDCODE register value (mirror of RESET_VALUE for dr_idcode_reg in src/tap.vhdl)
-    IDCODE = LogicArray(1337, Range(31, "downto", 0))
+    IDCODE = IDCODE_RESET_VALUE
 
     await tap.reset()
     # After reset the IR holds IDCODE, so the DR path selects the IDCODE register.
@@ -242,7 +241,7 @@ async def test_idcode_shift_out(dut):
     await NextTimeStep()
     assert tap.state == JTAGState.SHIFT_DR, (f"expected SHIFT_DR, got {tap.state.name}")
 
-    value = await tap.shift(LogicArray(["0"] * 32))
+    value = await tap.shift(LogicArray(["0"] * IDCODE_DR_WIDTH))
 
     assert value == IDCODE, (f"expected IDCODE {IDCODE}, "
                              f"got {value}")
